@@ -1,42 +1,41 @@
 (() => {
   'use strict';
-
   const root = document.querySelector('[data-policy]');
   if (!root) return;
-  const deck = root.querySelector('[data-policy-deck]');
-  const grid = root.querySelector('[data-policy-grid]');
   const toggle = root.querySelector('[data-policy-play]');
-  const seek = root.querySelector('[data-policy-seek]');
-  const clock = root.querySelector('[data-policy-time]');
+  const toggleLabel = root.querySelector('[data-policy-play-label]');
+  const robot = root.querySelector('[data-policy-robot]');
+  const grid = root.querySelector('[data-policy-grid]');
   const full = root.querySelector('[data-policy-full]');
-  const error = root.querySelector('[data-policy-error]');
-  const asset = (path) => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const asset = path => {
     const hash = (window.GNR_ASSET_V || {})[path];
     return hash ? path + '?v=' + hash : path;
   };
-
+  let userPaused = false;
+  let manualPlay = false;
   const video = document.createElement('video');
   video.muted = true;
+  video.loop = true;
   video.playsInline = true;
   video.preload = 'none';
-  video.setAttribute('aria-hidden', 'true');
   video.className = 'policy__source';
-  deck.append(video);
-
+  video.dataset.src = 'assets/policy/shape-insertion.mp4';
+  video.setAttribute('aria-hidden', 'true');
+  robot.append(video);
   const views = [
     {id: 'top', label: 'Top view', source: [0, 0, 640, 304]},
     {id: 'side', label: 'Side view', source: [640, 0, 640, 304]},
     {id: 'wrist-1', label: 'Wrist view 1', source: [80, 304, 480, 304]},
     {id: 'wrist-2', label: 'Wrist view 2', source: [720, 304, 480, 304]},
   ];
-
   views.forEach((view, index) => {
-    view.button = document.createElement('button');
-    view.button.type = 'button';
-    view.button.className = 'policy__camera';
-    view.button.dataset.view = view.id;
-    view.button.setAttribute('aria-label', 'Show ' + view.label + ' in the main panel');
-    view.button.setAttribute('aria-pressed', String(index === 0));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'policy__camera';
+    button.dataset.view = view.id;
+    button.setAttribute('aria-label', 'Show ' + view.label + ' in the main panel');
+    button.setAttribute('aria-pressed', String(index === 0));
     const poster = document.createElement('img');
     poster.alt = '';
     poster.loading = 'lazy';
@@ -46,117 +45,128 @@
     canvas.width = view.source[2];
     canvas.height = view.source[3];
     canvas.setAttribute('aria-hidden', 'true');
-    view.context = canvas.getContext('2d', { alpha: false });
+    view.context = canvas.getContext('2d', {alpha: false});
     const label = document.createElement('span');
     label.className = 'policy__label';
-    label.textContent = view.label;
-    view.button.append(poster, canvas, label);
-    grid.append(view.button);
-    view.button.addEventListener('click', () => {
+    label.textContent = view.label.replace('Wrist view', 'Wrist');
+    button.append(poster, canvas, label);
+    grid.append(button);
+    button.addEventListener('click', () => {
       const first = grid.firstElementChild;
-      if (first === view.button) return;
-      view.button.replaceWith(first);
-      grid.prepend(view.button);
+      if (first === button) return;
+      button.replaceWith(first);
+      grid.prepend(button);
       first.setAttribute('aria-pressed', 'false');
-      view.button.setAttribute('aria-pressed', 'true');
-      view.button.focus({preventScroll: true});
+      button.setAttribute('aria-pressed', 'true');
+      button.focus({preventScroll: true});
     });
   });
-
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const format = (seconds) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
-  const update = () => {
-    const duration = video.duration;
-    const current = video.currentTime || 0;
-    if (!Number.isFinite(duration)) return;
-    seek.max = duration;
-    if (document.activeElement !== seek) seek.value = current;
-    seek.setAttribute('aria-valuetext', format(current) + ' of ' + format(Math.ceil(duration)));
-    clock.textContent = format(current) + ' / ' + format(Math.ceil(duration));
-  };
   const draw = () => {
     if (video.readyState < 2) return;
     for (const {source, context} of views) {
-      if (!context) continue;
-      context.drawImage(video, ...source, 0, 0, source[2], source[3]);
+      if (context) context.drawImage(video, ...source, 0, 0, source[2], source[3]);
     }
-    deck.classList.add('is-drawn');
+    robot.classList.add('is-drawn');
   };
   let frame = null;
-  const supportsVideoFrame = typeof video.requestVideoFrameCallback === 'function';
+  const supportsFrames = typeof video.requestVideoFrameCallback === 'function';
   const cancelFrame = () => {
     if (frame === null) return;
-    if (supportsVideoFrame) video.cancelVideoFrameCallback(frame);
+    if (supportsFrames) video.cancelVideoFrameCallback(frame);
     else cancelAnimationFrame(frame);
     frame = null;
   };
   const paint = () => {
     frame = null;
     draw();
-    if (!video.paused && !video.ended) requestFrame();
+    if (!video.paused) requestFrame();
   };
   function requestFrame() {
     if (frame !== null) return;
-    frame = supportsVideoFrame ? video.requestVideoFrameCallback(paint) : requestAnimationFrame(paint);
+    frame = supportsFrames ? video.requestVideoFrameCallback(paint) : requestAnimationFrame(paint);
   }
-
-  let manuallyPaused = false;
-  let visible = false;
-  const start = async (manual) => {
-    error.hidden = true;
-    if (!video.getAttribute('src') || video.error) {
-      video.src = asset('assets/policy/shape-insertion.mp4');
-      video.load();
+  const streams = Array.from(root.querySelectorAll('[data-policy-step]')).map(step => ({
+    step,
+    video: step.querySelector('video'),
+    error: step.querySelector('.policy__error'),
+    visible: false,
+    starting: false,
+  }));
+  function updateControls() {
+    const playing = streams.some(stream => !stream.video.paused);
+    root.classList.toggle('is-playing', playing);
+    toggleLabel.textContent = playing ? 'Pause demos' : 'Play demos';
+    toggle.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' all pipeline demonstrations');
+  }
+  async function start(stream) {
+    const v = stream.video;
+    if (stream.starting || (!v.paused && !v.error)) return;
+    stream.starting = true;
+    stream.error.hidden = true;
+    try {
+      if (!v.getAttribute('src') || v.error) {
+        v.src = asset(v.dataset.src);
+        v.load();
+      }
+      await v.play();
+    } catch (error) {
+      if (manualPlay && error.name !== 'AbortError' && error.name !== 'NotAllowedError') stream.error.hidden = false;
+    } finally {
+      stream.starting = false;
+      updateControls();
     }
-    if (video.ended) video.currentTime = 0;
-    try { await video.play(); }
-    catch (failure) {
-      if (manual && failure.name !== 'AbortError') error.hidden = false;
-    }
-  };
-  toggle.addEventListener('click', () => {
-    if (video.paused || video.ended) { manuallyPaused = false; start(true); }
-    else { manuallyPaused = true; video.pause(); }
+  }
+  function visibility() {
+    const automatic = !reduced.matches && !(navigator.connection && navigator.connection.saveData);
+    streams.forEach(stream => {
+      if (stream.visible && !document.hidden && !userPaused && (manualPlay || automatic)) start(stream);
+      else stream.video.pause();
+    });
+    updateControls();
+  }
+  streams.forEach(stream => {
+    stream.video.muted = true;
+    stream.video.addEventListener('playing', updateControls);
+    stream.video.addEventListener('pause', updateControls);
+    stream.video.addEventListener('error', () => {stream.error.hidden = false;});
   });
-  seek.addEventListener('input', () => { video.currentTime = Number(seek.value); update(); });
-  seek.addEventListener('blur', update);
   video.addEventListener('loadeddata', draw);
   video.addEventListener('seeked', draw);
-  video.addEventListener('loadedmetadata', () => { seek.disabled = false; update(); });
-  video.addEventListener('timeupdate', update);
-  video.addEventListener('playing', () => { toggle.textContent = 'Pause'; requestFrame(); });
-  video.addEventListener('pause', () => {
-    cancelFrame();
-    if (!video.ended) toggle.textContent = 'Play';
+  video.addEventListener('playing', requestFrame);
+  video.addEventListener('pause', () => {cancelFrame(); draw();});
+  toggle.addEventListener('click', () => {
+    if (streams.some(stream => !stream.video.paused)) {
+      userPaused = true;
+      manualPlay = false;
+    } else {
+      userPaused = false;
+      manualPlay = true;
+    }
+    visibility();
   });
-  video.addEventListener('ended', () => {
-    manuallyPaused = true;
-    toggle.textContent = 'Replay';
-    draw();
-    update();
-  });
-  video.addEventListener('error', () => { error.hidden = false; seek.disabled = true; });
-  const visibility = () => {
-    if (!visible || document.hidden || reduced.matches) video.pause();
-    else if (!manuallyPaused && !(navigator.connection && navigator.connection.saveData)) start(false);
-  };
   if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= 0.33;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const stream = streams.find(s => s.step === entry.target);
+        stream.visible = entry.isIntersecting && entry.intersectionRatio >= 0.2;
+      });
       visibility();
-    }, {threshold: 0.33}).observe(grid);
+    }, {threshold: 0.2});
+    streams.forEach(stream => observer.observe(stream.step));
+  } else {
+    streams.forEach(stream => {stream.visible = true;});
+    visibility();
   }
   document.addEventListener('visibilitychange', visibility);
   reduced.addEventListener('change', visibility);
-
-  if (document.fullscreenEnabled && deck.requestFullscreen) {
+  if (document.fullscreenEnabled && robot.requestFullscreen) {
     full.hidden = false;
     full.addEventListener('click', () => {
-      const action = document.fullscreenElement === deck ? document.exitFullscreen() : deck.requestFullscreen();
+      const action = document.fullscreenElement === robot ? document.exitFullscreen() : robot.requestFullscreen();
       action.catch(() => {});
     });
     document.addEventListener('fullscreenchange', () => {
-      full.textContent = document.fullscreenElement === deck ? 'Exit full screen' : 'Full screen';
+      full.setAttribute('aria-label', document.fullscreenElement === robot ? 'Exit full screen' : 'Expand the real robot camera views');
     });
   }
 })();

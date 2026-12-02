@@ -21,10 +21,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=da53a9e3">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=dc9ff711">
 <link rel="stylesheet" href="assets/css/site.css?v=489a0d8b">
-<link rel="stylesheet" href="assets/css/policy.css?v=46e9fa9f">
-<script defer src="assets/js/asset-versions.js?v=7e4acb72"></script>
+<link rel="stylesheet" href="assets/css/policy.css?v=76b40aa9">
+<script defer src="assets/js/asset-versions.js?v=1b4cea8f"></script>
 <script defer src="assets/js/site.js?v=203ed3f5"></script>
-<script defer src="assets/js/policy.js?v=81c926dd"></script>
+<script defer src="assets/js/policy.js?v=bbea80a4"></script>
 <script defer src="assets/js/gallery.js?v=ec1dae86"></script>
 </head>
 <body>
@@ -146,26 +146,54 @@
 <section class="sec policy" id="policy" aria-labelledby="policy-title" data-policy>
   <div class="wrap">
     <div class="sec__head policy__head">
-      <div>
-        <h2 class="sec__title" id="policy-title">Policy Sim-to-Real</h2>
-        <p class="lead">Vision-based diffusion policy (four RGB cameras); recorded views shown.</p>
+      <h2 class="sec__title" id="policy-title">Zero-Shot Sim2Real Transfer<br><span>of a Visuomotor Policy</span></h2>
+      <p class="policy__subtitle">Millimeter-precision five-fingered dexterous manipulation.</p>
+      <div class="policy__intro">
+        <p class="lead">Human motion becomes robot demonstrations with GNR. A vision-based diffusion policy learns in simulation and transfers directly to the real robot.</p>
+        <button class="policy__play" type="button" data-policy-play aria-label="Play all pipeline demonstrations"><span class="policy__play-icon" aria-hidden="true"></span><span data-policy-play-label>Play demos</span></button>
       </div>
-      <ul class="policy__highlights" role="list">
-        <li>Zero-shot sim-to-real transfer</li>
-        <li>Millimeter-precision five-fingered dexterous manipulation</li>
-      </ul>
     </div>
-    <div class="policy__deck" data-policy-deck>
-      <div class="policy__grid" data-policy-grid></div>
-      <div class="policy__controls">
-        <button class="policy__play" type="button" data-policy-play>Play</button>
-        <input type="range" min="0" max="13.96" step="0.01" value="0" aria-label="Seek through the synchronized demonstration" data-policy-seek disabled>
-        <span class="policy__time" data-policy-time>0:00 / 0:14</span>
-        <button class="policy__expand" type="button" data-policy-full hidden>Full screen</button>
-      </div>
-      <p class="policy__error" data-policy-error role="status" hidden>The demonstration could not load. Try playing it again.</p>
-      <noscript><p>Enable JavaScript to play the synchronized camera views.</p></noscript>
+    <div class="policy__pipeline" aria-label="Human demonstration to Real2Sim and GNR generation to zero-shot Sim2Real policy">
+      <article class="policy__step policy__deck" data-policy-step>
+        <header class="policy__step-head">
+          <span class="policy__number">01</span>
+          <h3>Human demonstration</h3>
+          <span class="policy__arrow" aria-hidden="true">&#8594;</span>
+        </header>
+        <div class="policy__frame policy__frame--human">
+          <video muted loop playsinline preload="none" poster="assets/policy/human-insertion.jpg?v=27f63497" data-policy-clip="human" data-src="assets/policy/human-insertion.mp4?v=2dc8578e" aria-label="Human grasping and inserting a cross-shaped object with an exoskeleton glove"></video>
+          <span class="policy__scene-label">Captured motion</span>
+          <p class="policy__error" role="status" hidden>Video unavailable. Try playing again.</p>
+        </div>
+        <p class="policy__caption">Capture dexterous motion</p>
+      </article>
+      <article class="policy__step policy__deck policy__step--generation" data-policy-step>
+        <header class="policy__step-head">
+          <span class="policy__number">02</span>
+          <h3>Real2Sim &amp; GNR Generation</h3>
+          <span class="policy__arrow" aria-hidden="true">&#8594;</span>
+        </header>
+        <div class="policy__frame policy__frame--sim">
+          <video muted loop playsinline preload="none" poster="assets/video/shapefilter/ep184/gnr.jpg?v=021d6574" data-policy-clip="simulation" data-src="assets/video/shapefilter/ep184/gnr.mp4?v=d7bb5583" aria-label="GNR-generated robot trajectory grasping and inserting an object in simulation"></video>
+          <span class="policy__scene-label">Robot demonstrations in simulation</span>
+          <p class="policy__error" role="status" hidden>Video unavailable. Try playing again.</p>
+        </div>
+        <p class="policy__caption">Generate physically feasible robot trajectories for policy training.</p>
+      </article>
+      <article class="policy__step policy__deck policy__step--robot" data-policy-step data-policy-robot>
+        <header class="policy__step-head">
+          <span class="policy__number">03</span>
+          <h3>Zero-shot Sim2Real Policy</h3>
+        </header>
+        <div class="policy__frame policy__frame--robot">
+          <div class="policy__grid" data-policy-grid></div>
+          <p class="policy__error" role="status" hidden>Video unavailable. Try playing again.</p>
+          <button class="policy__expand" type="button" data-policy-full aria-label="Expand the real robot camera views" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button>
+        </div>
+        <p class="policy__caption">Vision-based diffusion policy using 4 RGB cameras</p>
+      </article>
     </div>
+    <noscript><p>Enable JavaScript to play the demonstrations and switch robot camera views.</p></noscript>
   </div>
 </section>
 
